@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Gugu Timer</title>
+  <style>
+    :root {
+      --bg: #121214;
+      --surface: #1e1e24;
+      --border: #2e2e36;
+      --text: #e1e1e6;
+      --muted: #8d8d99;
+      --primary: #8257e5;
+      --green: #04d361;
+      --red: #e53935;
+      --yellow: #fba94c;
+      --overlay-alpha: 0.65;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Barra Lateral */
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 10px;
+      overflow-y: auto;
+      z-index: 10;
+    }
+
+    .brand-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 2px 8px 2px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      background: var(--primary);
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1rem;
+      color: #fff;
+    }
+
+    .brand-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .panel {
+      background: var(--bg);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .panel h3 {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    select, input[type="text"], input[type="number"], button {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+
+    input[type="range"] {
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    button { cursor: pointer; transition: 0.15s; }
+    button:hover { border-color: var(--primary); }
+
+    .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .row:last-child { margin-bottom: 0; }
+    .row select, .row input[type="text"], .row input[type="number"] { flex: 1; min-width: 0; }
+
+    /* Botões de Temas Rápidos */
+    .preset-dots {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      padding: 0;
+    }
+    .dot:hover { transform: scale(1.1); border-color: #fff; }
+
+    /* Estatísticas */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 0.82rem;
+    }
+    .stat-box {
+      background: var(--surface);
+      padding: 5px 8px;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .stat-box span { color: var(--muted); }
+
+    /* Gráfico */
+    #chart-container {
+      width: 100%;
+      height: 90px;
+      background: var(--surface);
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    #progress-chart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Lista de Tempos */
+    #times-list {
+      list-style: none;
+      max-height: 170px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .time-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 8px;
+      background: var(--surface);
+      border-radius: 4px;
+      font-size: 0.86rem;
+    }
+
+    .time-actions button {
+      padding: 2px 6px;
+      font-size: 0.75rem;
+      margin-left: 2px;
+    }
+
+    /* Área Principal */
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px;
+      position: relative;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: background 0.3s ease;
+    }
+
+    /* Camada de contraste sobre o papel de parede */
+    main.has-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 18, 20, var(--overlay-alpha));
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #top-bar, #touch-zone, #scramble-preview {
+      position: relative;
+      z-index: 2;
+    }
+
+    #top-bar {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #scramble {
+      font-size: 1.25rem;
+      text-align: center;
+      max-width: 850px;
+      line-height: 1.4;
+      font-family: monospace;
+      background: rgba(30, 30, 36, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    /* Área clicável/tocável do Timer */
+    #touch-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      width: 100%;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #timer {
+      font-size: 7rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    #status-label {
+      margin-top: 10px;
+      font-size: 0.95rem;
+      color: #c4c4cc;
+      height: 22px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Visualização 2D do Scramble */
+    #scramble-preview {
+      width: 220px;
+      height: 140px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(30, 30, 36, 0.5);
+      backdrop-filter: blur(4px);
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    twisty-player {
+      width: 210px;
+      height: 132px;
+      --background: transparent;
+    }
+
+    /* Estados */
+    .inspecting { color: var(--yellow); }
+    .holding { color: var(--red); }
+    .ready { color: var(--green); }
+    .goal-hit { text-shadow: 0 0 25px rgba(4, 211, 97, 0.8) !important; color: var(--green); }
+
+    @media (max-width: 850px) {
+      body { grid-template-columns: 1fr; grid-template-rows: 1fr 50vh; }
+      aside { order: 2; border-right: none; border-top: 1px solid var(--border); }
+      #timer { font-size: 4.5rem; }
+      #scramble { font-size: 1rem; padding: 8px 12px; }
+      #scramble-preview { width: 165px; height: 108px; }
+      twisty-player { width: 155px; height: 100px; }
+    }
+  </style>
+</head>
+<body>
+
+  <aside>
+    <div class="brand-header">
+      <div class="brand-left">
+        <div class="brand-logo">G</div>
+        <div class="brand-title">Gugu Timer</div>
+      </div>
+      <button id="toggle-settings-btn" onclick="toggleSettings()" title="Abrir/Fechar Configurações">⚙️ Config</button>
+    </div>
+
+    <!-- Área de Configurações (Expansível) -->
+    <div class="panel" id="settings-panel">
+      <h3>Configurações & Fundo</h3>
+      
+      <div class="row">
+        <label style="font-size:0.84rem; flex:1;">Inspeção WCA (15s)</label>
+        <input type="checkbox" id="inspection-toggle" checked>
+      </div>
+
+      <div class="row">
+        <label style="font-size:0.84rem;">Meta Sub (s):</label>
+        <input type="number" id="goal-input" step="0.1" placeholder="Ex: 12" style="max-width:80px;">
+        <button onclick="playCelebrationSound()" title="Testar Som">🔊</button>
+      </div>
+
+      <hr style="border:0; border-top:1px solid var(--border); margin:8px 0;">
+
+      <label style="font-size:0.8rem; color:var(--muted); display:block; margin-bottom:4px;">Papel de Parede (Link da Web):</label>
+      <div class="row">
+        <input type="text" id="bg-url-input" placeholder="Cole o link da imagem (https://...)">
+      </div>
+      <div class="row">
+        <button onclick="applyBgUrl()" style="flex:1; background:var(--primary); border-color:var(--primary); font-weight:600;">Aplicar Imagem</button>
+        <button onclick="clearBg()" title="Voltar ao fundo padrão">Padrão</button>
+      </div>
+
+      <div class="row" style="margin-top:8px;">
+        <label style="font-size:0.8rem; color:var(--muted);">Escurecer fundo:</label>
+        <input type="range" id="overlay-slider" min="0" max="0.9" step="0.05" value="0.65" style="flex:1;">
+      </div>
+
+      <label style="font-size:0.8rem; color:var(--muted); display:block; margin-top:8px;">Fundos Rápidos:</label>
+      <div class="preset-dots">
+        <button class="dot" style="background:#121214;" onclick="clearBg()" title="Escuro Padrão"></button>
+        <button class="dot" style="background:linear-gradient(135deg, #1a103c, #09090b);" onclick="applyPresetGradient('linear-gradient(135deg, #1a103c, #09090b)')" title="Roxo Profundo"></button>
+        <button class="dot" style="background:linear-gradient(135deg, #06281e, #09090b);" onclick="applyPresetGradient('linear-gradient(135deg, #06281e, #09090b)')" title="Verde Esmeralda"></button>
+        <button class="dot" style="background:linear-gradient(135deg, #0c2442, #09090b);" onclick="applyPresetGradient('linear-gradient(135deg, #0c2442, #09090b)')" title="Azul Oceano"></button>
+        <button class="dot" style="background:linear-gradient(135deg, #3b1219, #09090b);" onclick="applyPresetGradient('linear-gradient(135deg, #3b1219, #09090b)')" title="Rubi Escuro"></button>
+      </div>
+    </div>
+
+    <!-- Sessões -->
+    <div class="panel">
+      <h3>Sessão</h3>
+      <div class="row">
+        <select id="session-select"></select>
+        <button onclick="createSession()" title="Nova Sessão">+</button>
+        <button onclick="renameSession()" title="Renomear">✏️</button>
+        <button onclick="deleteSession()" title="Excluir">🗑️</button>
+      </div>
+    </div>
+
+    <!-- Médias -->
+    <div class="panel">
+      <h3>Estatísticas</h3>
+      <div class="stats-grid">
+        <div class="stat-box"><span>Best:</span> <strong id="stat-best">-</strong></div>
+        <div class="stat-box"><span>Mo3:</span> <strong id="stat-mo3">-</strong></div>
+        <div class="stat-box"><span>Ao5:</span> <strong id="stat-ao5">-</strong></div>
+        <div class="stat-box"><span>Ao12:</span> <strong id="stat-ao12">-</strong></div>
+        <div class="stat-box"><span>Ao50:</span> <strong id="stat-ao50">-</strong></div>
+        <div class="stat-box"><span>Ao100:</span> <strong id="stat-ao100">-</strong></div>
+      </div>
+    </div>
+
+    <!-- Gráfico de Evolução -->
+    <div class="panel">
+      <h3>Evolução na Sessão</h3>
+      <div id="chart-container">
+        <svg id="progress-chart" viewBox="0 0 300 100" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <!-- Histórico -->
+    <div class="panel" style="flex:1; display:flex; flex-direction:column;">
+      <h3>
+        <span>Tempos (<span id="solve-count">0</span>)</span>
+        <button onclick="clearSessionTimes()" style="font-size:0.72rem; padding:2px 6px;">Limpar</button>
+      </h3>
+      <ul id="times-list"></ul>
+    </div>
+  </aside>
+
+  <main id="main-area">
+    <div id="top-bar">
+      <div class="row">
+        <select id="event-select">
+          <option value="333">3x3x3 Cubo</option>
+          <option value="222">2x2x2 Cubo</option>
+          <option value="444">4x4x4 Cubo</option>
+          <option value="555">5x5x5 Cubo</option>
+          <option value="666">6x6x6 Cubo</option>
+          <option value="777">7x7x7 Cubo</option>
+          <option value="333bf">3x3x3 Vendado (BLD)</option>
+          <option value="333fm">3x3x3 Menos Movimentos (FMC)</option>
+          <option value="333oh">3x3x3 Uma Mão (OH)</option>
+          <option value="clock">Clock</option>
+          <option value="minx">Megaminx</option>
+          <option value="pyram">Pyraminx</option>
+          <option value="skewb">Skewb</option>
+          <option value="sq1">Square-1</option>
+          <option value="444bf">4x4x4 Vendado (4BLD)</option>
+          <option value="555bf">5x5x5 Vendado (5BLD)</option>
+          <option value="333mbf">3x3x3 Múltiplos Vendados (MBLD)</option>
+        </select>
+        <button onclick="newScramble()">Novo Scramble</button>
+      </div>
+      <div id="scramble">Gerando embaralhamento oficial...</div>
+    </div>
+
+    <div id="touch-zone">
+      <div id="timer">0.00</div>
+      <div id="status-label">Segure Espaço ou toque na tela</div>
+    </div>
+
+    <div id="scramble-preview"></div>
+  </main>
+
+  <script type="module">
+    import { randomScrambleForEvent } from "https://cubing.net";
+    import "https://cubing.net";
+
+    // --- ESTADO E DADOS ---
+    let data = JSON.parse(localStorage.getItem('guguTimerData')) || {
+      currentSessionId: 'default',
+      bgConfig: { type: 'none', value: '', overlay: 0.65 },
+      sessions: {
+        'default': { name: 'Principal 3x3', event: '333', goal: 12, solves: [] }
+      }
+    };
+
+    if (!data.bgConfig) {
+      data.bgConfig = { type: 'none', value: '', overlay: 0.65 };
+    }
+
+    let state = 'IDLE'; // IDLE, INSPECTING, HOLDING, READY, RUNNING
+    let holdTimeout = null;
+    let inspectionInterval = null;
+    let inspectionStart = 0;
+    let inspectionPenalty = null;
+    let startTime = 0;
+    let animFrame = null;
+
+    // Elementos DOM
+    const mainEl = document.getElementById('main-area');
+    const timerEl = document.getElementById('timer');
+    const statusEl = document.getElementById('status-label');
+    const scrambleEl = document.getElementById('scramble');
+    const previewEl = document.getElementById('scramble-preview');
+    const eventSelect = document.getElementById('event-select');
+    const sessionSelect = document.getElementById('session-select');
+    const goalInput = document.getElementById('goal-input');
+    const inspectionToggle = document.getElementById('inspection-toggle');
+    const touchZone = document.getElementById('touch-zone');
+    const bgUrlInput = document.getElementById('bg-url-input');
+    const overlaySlider = document.getElementById('overlay-slider');
+
+    const puzzleMap = {
+      '333': '3x3x3', '222': '2x2x2', '444': '4x4x4', '555': '5x5x5',
+      '666': '6x6x6', '777': '7x7x7', '333bf': '3x3x3', '333fm': '3x3x3',
+      '333oh': '3x3x3', 'clock': 'clock', 'minx': 'megaminx', 'pyram': 'pyraminx',
+      'skewb': 'skewb', 'sq1': 'square1', '444bf': '4x4x4', '555bf': '5x5x5',
+      '333mbf': '3x3x3'
+    };
+
+    function saveData() {
+      localStorage.setItem('guguTimerData', JSON.stringify(data));
+    }
+
+    function getCurrentSession() {
+      return data.sessions[data.currentSessionId];
+    }
+
+    // --- CONFIGURAÇÕES E PAPEL DE PAREDE ---
+    window.toggleSettings = function() {
+      const panel = document.getElementById('settings-panel');
+      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+    };
+
+    function renderBackground() {
+      const { type, value, overlay } = data.bgConfig;
+      document.documentElement.style.setProperty('--overlay-alpha', overlay);
+      overlaySlider.value = overlay;
+
+      if (type === 'image' && value) {
+        mainEl.style.backgroundImage = `url('${value}')`;
+        mainEl.classList.add('has-bg');
+        bgUrlInput.value = value;
+      } else if (type === 'gradient' && value) {
+        mainEl.style.backgroundImage = value;
+        mainEl.classList.remove('has-bg');
+        bgUrlInput.value = '';
+      } else {
+        mainEl.style.backgroundImage = '';
+        mainEl.classList.remove('has-bg');
+        bgUrlInput.value = '';
+      }
+    }
+
+    window.applyBgUrl = function() {
+      const url = bgUrlInput.value.trim();
+      if (!url) return;
+      data.bgConfig.type = 'image';
+      data.bgConfig.value = url;
+      saveData();
+      renderBackground();
+    };
+
+    window.applyPresetGradient = function(grad) {
+      data.bgConfig.type = 'gradient';
+      data.bgConfig.value = grad;
+      saveData();
+      renderBackground();
+    };
+
+    window.clearBg = function() {
+      data.bgConfig.type = 'none';
+      data.bgConfig.value = '';
+      saveData();
+      renderBackground();
+    };
+
+    overlaySlider.addEventListener('input', (e) => {
+      data.bgConfig.overlay = parseFloat(e.target.value);
+      document.documentElement.style.setProperty('--overlay-alpha', data.bgConfig.overlay);
+      saveData();
+    });
+
+    // --- ÁUDIO DE COMEMORAÇÃO ---
+    window.playCelebrationSound = function() {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.08);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.08 + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.08);
+        osc.stop(ctx.currentTime + i * 0.08 + 0.4);
+      });
+    };
+
+    // --- EMBARALHAMENTO OFICIAL + PREVIEW 2D ---
+    window.newScramble = async function() {
+      scrambleEl.textContent = 'Gerando...';
+      previewEl.innerHTML = '';
+      const event = getCurrentSession().event;
+
+      try {
+        if (event === '333mbf') {
+          const s1 = await randomScrambleForEvent('333bf');
+          const s2 = await randomScrambleForEvent('333bf');
+          scrambleEl.textContent = `Cubo 1: ${s1.toString()} | Cubo 2: ${s2.toString()}`;
+          render2DPreview('3x3x3', s1.toString());
+        } else {
+          const scramble = await randomScrambleForEvent(event);
+          const alg = scramble.toString();
+          scrambleEl.textContent = alg;
+          render2DPreview(puzzleMap[event] || '3x3x3', alg);
+        }
+      } catch (e) {
+        scrambleEl.textContent = 'Erro ao carregar scramble (verifique a internet).';
+      }
+    };
+
+    function render2DPreview(puzzleName, alg) {
+      previewEl.innerHTML = '';
+      const player = document.createElement('twisty-player');
+      player.setAttribute('puzzle', puzzleName);
+      player.setAttribute('alg', alg);
+      player.setAttribute('visualization', '2D');
+      player.setAttribute('control-panel', 'none');
+      player.setAttribute('background', 'none');
+      previewEl.appendChild(player);
+    }
+
+    // --- FORMATAÇÃO E MÉDIAS ---
+    function formatMs(ms) {
+      if (ms === Infinity || isNaN(ms)) return 'DNF';
+      const totalSeconds = ms / 1000;
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = Math.floor(totalSeconds % 60);
+      const centis = Math.floor((ms % 1000) / 10);
+      if (mins > 0) {
+        return `${mins}:${secs.toString().padStart(2, '0')}.${centis.toString().padStart(2, '0')}`;
+      }
+      return `${secs}.${centis.toString().padStart(2, '0')}`;
+    }
+
+    function getEffectiveTime(solve) {
+      if (solve.penalty === 'DNF') return Infinity;
+      if (solve.penalty === '+2') return solve.time + 2000;
+      return solve.time;
+    }
+
+    function formatSolve(solve) {
+      if (solve.penalty === 'DNF') return 'DNF';
+      const t = formatMs(getEffectiveTime(solve));
+      return solve.penalty === '+2' ? `${t}+` : t;
+    }
+
+    function calcMo3(solves) {
+      if (solves.length < 3) return '-';
+      const last3 = solves.slice(-3).map(getEffectiveTime);
+      if (last3.includes(Infinity)) return 'DNF';
+      return formatMs(last3.reduce((a, b) => a + b, 0) / 3);
+    }
+
+    function calcAoN(solves, n) {
+      if (solves.length < n) return '-';
+      const slice = solves.slice(-n).map(getEffectiveTime);
+      const trimCount = Math.ceil(n * 0.05);
+      slice.sort((a, b) => a - b);
+      const trimmed = slice.slice(trimCount, n - trimCount);
+      if (trimmed.includes(Infinity)) return 'DNF';
+      return formatMs(trimmed.reduce((a, b) => a + b, 0) / trimmed.length);
+    }
+
+    // --- GRÁFICO SVG ---
+    function renderChart(solves, goalSec) {
+      const svg = document.getElementById('progress-chart');
+      svg.innerHTML = '';
+
+      const validPoints = solves
+        .map((s, idx) => ({ idx, ms: getEffectiveTime(s) }))
+        .filter(p => p.ms !== Infinity);
+
+      if (validPoints.length < 2) {
+        svg.innerHTML = `<text x="150" y="54" fill="#8d8d99" font-size="11" text-anchor="middle">Faça pelo menos 2 solves válidos para ver o gráfico</text>`;
+        return;
+      }
+
+      const timesSec = validPoints.map(p => p.ms / 1000);
+      let minVal = Math.min(...timesSec);
+      let maxVal = Math.max(...timesSec);
+
+      if (goalSec) {
+        minVal = Math.min(minVal, goalSec);
+        maxVal = Math.max(maxVal, goalSec);
+      }
+
+      const range = (maxVal - minVal) || 1;
+      const pad = 10;
+      const w = 300 - pad * 2;
+      const h = 100 - pad * 2;
+
+      const getY = (val) => pad + h - ((val - minVal) / range) * h;
+
+      if (goalSec) {
+        const gy = getY(goalSec);
+        const goalLine = document.createElementNS('http://w3.org', 'line');
+        goalLine.setAttribute('x1', pad);
+        goalLine.setAttribute('x2', 300 - pad);
+        goalLine.setAttribute('y1', gy);
+        goalLine.setAttribute('y2', gy);
+        goalLine.setAttribute('stroke', '#04d361');
+        goalLine.setAttribute('stroke-width', '1');
+        goalLine.setAttribute('stroke-dasharray', '4 3');
+        svg.appendChild(goalLine);
+      }
+
+      const coords = validPoints.map((p, i) => {
+        const x = pad + (i / (validPoints.length - 1)) * w;
+        const y = getY(p.ms / 1000);
+        return `${x},${y}`;
+      });
+
+      const polyline = document.createElementNS('http://w3.org', 'polyline');
+      polyline.setAttribute('fill', 'none');
+      polyline.setAttribute('stroke', '#8257e5');
+      polyline.setAttribute('stroke-width', '2');
+      polyline.setAttribute('points', coords.join(' '));
+      svg.appendChild(polyline);
+    }
+
+    // --- ATUALIZAÇÃO DE INTERFACE ---
+    function updateUI() {
+      const session = getCurrentSession();
+      const solves = session.solves;
+
+      sessionSelect.innerHTML = '';
+      for (const [id, s] of Object.entries(data.sessions)) {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = s.name;
+        if (id === data.currentSessionId) opt.selected = true;
+        sessionSelect.appendChild(opt);
+      }
+
+      eventSelect.value = session.event;
+      goalInput.value = session.goal || '';
+      document.getElementById('solve-count').textContent = solves.length;
+
+      const validTimes = solves.map(getEffectiveTime).filter(t => t !== Infinity);
+      document.getElementById('stat-best').textContent = validTimes.length ? formatMs(Math.min(...validTimes)) : '-';
+      document.getElementById('stat-mo3').textContent = calcMo3(solves);
+      document.getElementById('stat-ao5').textContent = calcAoN(solves, 5);
+      document.getElementById('stat-ao12').textContent = calcAoN(solves, 12);
+      document.getElementById('stat-ao50').textContent = calcAoN(solves, 50);
+      document.getElementById('stat-ao100').textContent = calcAoN(solves, 100);
+
+      renderChart(solves, session.goal);
+
+      const listEl = document.getElementById('times-list');
+      listEl.innerHTML = '';
+      solves.slice().reverse().forEach((solve, revIdx) => {
+        const realIdx = solves.length - 1 - revIdx;
+        const li = document.createElement('li');
+        li.className = 'time-item';
+        li.innerHTML = `
+          <span><strong>#${realIdx + 1}</strong> ${formatSolve(solve)}</span>
+          <div class="time-actions">
+            <button onclick="togglePenalty(${realIdx}, '+2')" style="${solve.penalty === '+2' ? 'border-color:var(--yellow);color:var(--yellow)' : ''}">+2</button>
+            <button onclick="togglePenalty(${realIdx}, 'DNF')" style="${solve.penalty === 'DNF' ? 'border-color:var(--red);color:var(--red)' : ''}">DNF</button>
+            <button onclick="deleteSolve(${realIdx})">✕</button>
+          </div>
+        `;
+        listEl.appendChild(li);
+      });
+    }
+
+    // --- AÇÕES DE SESSÃO ---
+    window.createSession = function() {
+      const name = prompt('Nome da nova sessão:', 'Nova Sessão');
+      if (!name) return;
+      const id = 'sess_' + Date.now();
+      data.sessions[id] = { name, event: eventSelect.value, goal: '', solves: [] };
+      data.currentSessionId = id;
+      saveData();
+      updateUI();
+      newScramble();
+    };
+
+    window.renameSession = function() {
+      const session = getCurrentSession();
+      const name = prompt('Novo nome da sessão:', session.name);
+      if (!name) return;
+      session.name = name;
+      saveData();
+      updateUI();
+    };
+
+    window.deleteSession = function() {
+      if (Object.keys(data.sessions).length <= 1) return alert('Você precisa ter pelo menos uma sessão.');
+      if (!confirm('Excluir esta sessão e todos os seus tempos?')) return;
+      delete data.sessions[data.currentSessionId];
+      data.currentSessionId = Object.keys(data.sessions)[0];
+      saveData();
+      updateUI();
+      newScramble();
+    };
+
+    window.togglePenalty = function(index, type) {
+      const solve = getCurrentSession().solves[index];
+      solve.penalty = solve.penalty === type ? null : type;
+      saveData();
+      updateUI();
+    };
+
+    window.deleteSolve = function(index) {
+      getCurrentSession().solves.splice(index, 1);
+      saveData();
+      updateUI();
+    };
+
+    window.clearSessionTimes = function() {
+      if (!confirm('Apagar todos os tempos desta sessão?')) return;
+      getCurrentSession().solves = [];
+      saveData();
+      updateUI();
+    };
+
+    sessionSelect.addEventListener('change', (e) => {
+      data.currentSessionId = e.target.value;
+      saveData();
+      updateUI();
+      newScramble();
+    });
+
+    eventSelect.addEventListener('change', (e) => {
+      getCurrentSession().event = e.target.value;
+      saveData();
+      newScramble();
+    });
+
+    goalInput.addEventListener('change', (e) => {
+      getCurrentSession().goal = parseFloat(e.target.value) || null;
+      saveData();
+      updateUI();
+    });
+
+    // --- LÓGICA UNIFICADA DO TIMER ---
+    function startInspection() {
+      state = 'INSPECTING';
+      inspectionPenalty = null;
+      inspectionStart = performance.now();
+      timerEl.className = 'inspecting';
+      statusEl.textContent = 'Inspeção (Segure para preparar)';
+
+      inspectionInterval = setInterval(() => {
+        const elapsed = (performance.now() - inspectionStart) / 1000;
+        const remaining = Math.ceil(15 - elapsed);
+
+        if (elapsed < 15) {
+          timerEl.textContent = remaining;
+          if (elapsed >= 12) statusEl.textContent = '12 segundos!';
+          else if (elapsed >= 8) statusEl.textContent = '8 segundos!';
+        } else if (elapsed < 17) {
+          timerEl.textContent = '+2';
+          inspectionPenalty = '+2';
+          statusEl.textContent = 'Penalidade +2 por tempo de inspeção!';
+        } else {
+          timerEl.textContent = 'DNF';
+          inspectionPenalty = 'DNF';
+          statusEl.textContent = 'DNF por ultrapassar 17s de inspeção!';
+          clearInterval(inspectionInterval);
+        }
+      }, 50);
+    }
+
+    function updateRunningTimer() {
+      const elapsed = performance.now() - startTime;
+      timerEl.textContent = formatMs(elapsed);
+      animFrame = requestAnimationFrame(updateRunningTimer);
+    }
+
+    function prepareHold() {
+      state = 'HOLDING';
+      timerEl.className = 'holding';
+      holdTimeout = setTimeout(() => {
+        state = 'READY';
+        timerEl.className = 'ready';
+        if (!inspectionToggle.checked) timerEl.textContent = '0.00';
+        statusEl.textContent = 'Solte para começar!';
+      }, 300);
+    }
+
+    function handlePressDown() {
+      if (state === 'RUNNING') {
+        cancelAnimationFrame(animFrame);
+        const finalMs = performance.now() - startTime;
+        const session = getCurrentSession();
+        const newSolve = { time: finalMs, penalty: inspectionPenalty, scramble: scrambleEl.textContent };
+        session.solves.push(newSolve);
+        saveData();
+
+        const effectiveMs = getEffectiveTime(newSolve);
+        timerEl.textContent = formatSolve(newSolve);
+        timerEl.className = '';
+
+        if (session.goal && effectiveMs !== Infinity && (effectiveMs / 1000) < session.goal) {
+          timerEl.className = 'goal-hit';
+          statusEl.textContent = `🎉 SUB-${session.goal} ALCANÇADO!`;
+          playCelebrationSound();
+        } else {
+          statusEl.textContent = 'Segure Espaço ou toque na tela';
+        }
+
+        state = 'IDLE';
+        updateUI();
+        newScramble();
+      } else if (state === 'IDLE') {
+        if (inspectionToggle.checked) {
+          startInspection();
+        } else {
+          prepareHold();
+        }
+      } else if (state === 'INSPECTING') {
+        prepareHold();
+      }
+    }
+
+    function handlePressUp() {
+      if (state === 'HOLDING') {
+        clearTimeout(holdTimeout);
+        state = inspectionToggle.checked ? 'INSPECTING' : 'IDLE';
+        timerEl.className = inspectionToggle.checked ? 'inspecting' : '';
+      } else if (state === 'READY') {
+        clearInterval(inspectionInterval);
+        state = 'RUNNING';
+        timerEl.className = '';
+        statusEl.textContent = 'Resolvendo...';
+        startTime = performance.now();
+        updateRunningTimer();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT') return;
+      if (e.code !== 'Space') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      handlePressDown();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code !== 'Space') return;
+      handlePressUp();
+    });
+
+    touchZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      handlePressDown();
+    }, { passive: false });
+
+    touchZone.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      handlePressUp();
+    }, { passive: false });
+
+    // Inicialização
+    renderBackground();
+    updateUI();
+    newScramble();
+  </script>
+</body>
+</html>
+
